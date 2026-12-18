@@ -20,14 +20,36 @@ This project asks one question:
 4. Run a multi-objective optimisation on the surrogate (reboiler duty against BTEX, at the water spec), then re-run the chosen points in DWSIM to check them.
 5. Build a small **Unity** 3D view of the unit, driven by the surrogate, so you can move the glycol rate and watch water content, duty and BTEX respond.
 
+## How to run
+
+You need [uv](https://docs.astral.sh/uv/). DWSIM runs only on Windows here; the code was tested with DWSIM 9.0.5, installed with `winget install --id DanWBR.DWSIM -e`.
+
+```
+uv sync
+uv run pytest                     # DWSIM tests skip if DWSIM isn't installed
+uv run python -m teg.dwsim_runner props flowsheets/teg.dwxmz          # list object tags
+uv run python -m teg.dwsim_runner props flowsheets/teg.dwxmz "<tag>"  # one object's property IDs
+uv run python -m teg.dwsim_runner run config/study.toml -n <runs> --seed <seed> --out runs/<name>.csv
+```
+
+`config/study.template.toml` shows how to name the inputs, their ranges and the outputs. If DWSIM is somewhere other than `%LOCALAPPDATA%\DWSIM`, set `DWSIM_PATH`. The Unity project in `unity/` opens with Unity 6000.6.8f1. What's done and what's left is in [TASKS.md](TASKS.md).
+
 ## Known limits, before I start
 
 - Peng-Robinson describes TEG-water poorly. The literature uses specialised models (for example [this PR/RKS comparison](https://www.researchgate.net/publication/220274659_Computer_Simulation_of_BTEX_Emissions_in_Natural_Gas_Dehydration_Using_PR_and_RKS_Equation_of_State_With_Different_Predictive_Mixing_Rules)), so I'll present trends, not design values.
 - The lean-glycol recycle may not converge reliably in batch runs. If it doesn't, I'll fix lean-TEG purity as an input and model the absorber and regenerator separately.
 
+## Results
+
+To be written.
+
+## Limitations
+
+To be written.
+
 ## Status
 
-Started December 2026. So far this repo holds the question, the sources and the plan. The flowsheet, code, results and write-up will land here as I do them. No numbers appear here until they come out of a run.
+Started December 2026. So far this repo holds the question, the sources, the plan, and the plumbing: a DWSIM batch runner, sampling and plot helpers, and an empty Unity project. The flowsheet, results and write-up will land here as I do them; [TASKS.md](TASKS.md) has the order. No numbers appear here until they come out of a run.
 
 ## Tools and licences
 
