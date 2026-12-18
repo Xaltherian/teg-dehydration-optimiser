@@ -11,6 +11,10 @@ stream's temperature) in SI units. To see the IDs an object has, run:
 Each run sets the inputs, solves, and reads the outputs. A run that raises, returns solver
 errors, or gives an output that isn't a number is logged with status "failed" and the message,
 and the batch carries on.
+
+Set only values the flowsheet doesn't calculate itself (a feed stream, a unit's spec). A
+stream with something flowing into it is recalculated on solve, and the value set is lost.
+DWSIM 9.0.5 prints an error about ThermoC when it starts; it doesn't affect other packages.
 """
 
 from __future__ import annotations

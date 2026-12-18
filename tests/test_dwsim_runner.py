@@ -85,9 +85,12 @@ def test_run_cases_refuses_a_log_with_other_columns(tmp_path):
 
 needs_dwsim = pytest.mark.skipif(find_dwsim() is None, reason="DWSIM is not installed")
 SAMPLE = "Cavett's Problem.dwxmz"
-FEED_T = Variable("feed_T", "1", "PROP_MS_0", "K")  # stream "1" is Cavett's feed
-OUT_T = Variable("s4_T", "4", "PROP_MS_0", "K")
-OUT_FLOW = Variable("s4_mass_flow", "4", "PROP_MS_2", "kg/s")
+# In Cavett's Problem, stream "2" is the only feed (nothing flows into it) and streams "18"
+# and "8" are the only products (they flow nowhere).
+FEED_FLOW = Variable("feed_flow", "2", "PROP_MS_2", "kg/s")
+FEED_T = Variable("feed_T", "2", "PROP_MS_0", "K")
+OUT_18 = Variable("flow_18", "18", "PROP_MS_2", "kg/s")
+OUT_8 = Variable("flow_8", "8", "PROP_MS_2", "kg/s")
 
 
 @pytest.fixture(scope="module")
@@ -100,29 +103,44 @@ def cavett():
 @pytest.mark.dwsim
 @needs_dwsim
 def test_dwsim_sample_lists_and_reads(cavett):
-    assert {"1", "4"} <= set(cavett.tags())
-    assert "PROP_MS_0" in cavett.properties("1", writable_only=True)
-    assert cavett.unit("1", "PROP_MS_0") == "K"
+    cavett.reload()
+    assert {"2", "8", "18"} <= set(cavett.tags())
+    assert "PROP_MS_2" in cavett.properties("2", writable_only=True)
+    assert cavett.unit("2", "PROP_MS_0") == "K"
     assert cavett.solve() == []
-    assert float(cavett.get("4", "PROP_MS_0")) > 0
+    assert float(cavett.get("18", "PROP_MS_2")) > 0
 
 
 @pytest.mark.dwsim
 @needs_dwsim
 def test_dwsim_sample_batch(cavett, tmp_path):
+    cavett.reload()
+    feed = float(cavett.get("2", "PROP_MS_2"))
     log = tmp_path / "runs.csv"
-    cases = [{"feed_T": 300.0}, {"feed_T": -5.0}, {"feed_T": 320.0}]
-    failed = run_cases(cavett, cases, [FEED_T], [OUT_T, OUT_FLOW], log)
+    cases = [{"feed_flow": feed}, {"feed_flow": -feed}, {"feed_flow": 1.2 * feed}]
+    failed = run_cases(cavett, cases, [FEED_FLOW], [OUT_18, OUT_8], log)
     rows = _rows(log)
     assert failed == 1
     assert [r["status"] for r in rows] == ["ok", "failed", "ok"]
-    # A negative temperature can't flash; DWSIM's own message is kept.
-    assert "Flash" in rows[1]["message"]
+    assert rows[1]["message"]  # DWSIM's own reason for the negative flow is kept
+
     for r in (rows[0], rows[2]):
-        assert float(r["s4_T"]) > 0 and float(r["s4_mass_flow"]) > 0
-    # The input really reached the solver: a different feed gives a different result.
-    assert rows[0]["s4_T"] != rows[2]["s4_T"]
+        # Mass balance: what leaves is what came in. This only holds if the value we set is
+        # the one DWSIM solved with.
+        out = float(r["flow_18"]) + float(r["flow_8"])
+        assert out == pytest.approx(float(r["feed_flow"]), rel=1e-3)
+    assert float(rows[2]["flow_18"]) > 1.1 * float(rows[0]["flow_18"])
+
+
+@pytest.mark.dwsim
+@needs_dwsim
+def test_dwsim_sample_failures(cavett):
+    cavett.reload()
+    # A negative temperature can't be flashed; DWSIM's message comes back in the row.
+    frozen = run_case(cavett, {"feed_T": -5.0}, [FEED_T], [OUT_18])
+    assert frozen["status"] == "failed" and "Flash" in frozen["message"]
 
     # A property ID DWSIM doesn't know is caught, not logged as a blank success.
-    bad = run_case(cavett, {"feed_T": 300.0}, [FEED_T], [Variable("x", "4", "PROP_XX_99")])
-    assert bad["status"] == "failed"
+    cavett.reload()
+    bad = run_case(cavett, {"feed_T": 300.0}, [FEED_T], [Variable("x", "18", "PROP_XX_99")])
+    assert bad["status"] == "failed" and "no numeric value" in bad["message"]
