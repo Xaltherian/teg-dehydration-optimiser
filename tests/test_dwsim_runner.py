@@ -10,7 +10,7 @@ import csv
 import pytest
 
 from teg.config import Variable
-from teg.dwsim_runner import find_dwsim, run_case, run_cases
+from teg.dwsim_runner import find_dwsim, next_run_number, run_case, run_cases
 
 A = Variable("a", "S1", "P_IN")
 OUT = Variable("y", "S2", "P_OUT")
@@ -88,8 +88,9 @@ def test_run_cases_logs_every_run(tmp_path):
     assert [r["status"] for r in rows] == ["ok", "failed", "ok"]
     assert rows[2]["y"] == "6.0"
 
-    # A second batch appends under the same header.
-    run_cases(fs, [{"a": 5.0}], [A], [OUT], log, first_run=3)
+    # A second batch appends under the same header and carries on the numbering.
+    assert next_run_number(log) == 3
+    run_cases(fs, [{"a": 5.0}], [A], [OUT], log, first_run=next_run_number(log))
     assert [r["run"] for r in _rows(log)] == ["0", "1", "2", "3"]
 
 
@@ -105,6 +106,7 @@ def test_a_failed_reload_is_logged_and_the_batch_goes_on(tmp_path):
     assert failed == 1
     assert [r["status"] for r in rows] == ["ok", "failed", "ok"]
     assert rows[1]["message"].startswith("reload failed: OSError") and rows[1]["a"] == "2.0"
+    assert rows[1]["started_utc"] and rows[1]["seconds"] == "0"
 
 
 def test_run_log_refuses_clashing_names(tmp_path):
@@ -116,6 +118,10 @@ def test_run_log_refuses_clashing_names(tmp_path):
             [OUT],
             tmp_path / "x.csv",
         )
+
+
+def test_next_run_number_for_a_new_log(tmp_path):
+    assert next_run_number(tmp_path / "none.csv") == 0
 
 
 def test_run_cases_refuses_a_log_with_other_columns(tmp_path):

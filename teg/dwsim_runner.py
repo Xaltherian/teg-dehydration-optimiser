@@ -249,13 +249,28 @@ def run_cases(
                     flowsheet.reload()
                 except Exception as e:
                     row = {v.name: case[v.name] for v in inputs}
-                    row.update(status="failed", message=f"reload failed: {type(e).__name__}: {e}")
+                    row.update(
+                        started_utc=datetime.now(UTC).isoformat(timespec="seconds"),
+                        seconds=0,
+                        status="failed",
+                        message=f"reload failed: {type(e).__name__}: {e}",
+                    )
             if row is None:
                 row = run_case(flowsheet, case, inputs, outputs)
             row["run"] = i
             log.write(row)
             failed += row["status"] != "ok"
     return failed
+
+
+def next_run_number(csv_path: str | Path) -> int:
+    """One more than the highest run number already in a log, or 0 for a new log."""
+    path = Path(csv_path)
+    if not path.exists() or path.stat().st_size == 0:
+        return 0
+    with path.open(newline="", encoding="utf-8") as f:
+        runs = [int(r["run"]) for r in csv.DictReader(f) if r.get("run", "").isdigit()]
+    return max(runs) + 1 if runs else 0
 
 
 def _cmd_props(args) -> None:
@@ -277,6 +292,7 @@ def _cmd_run(args) -> None:
         raise SystemExit("give a flowsheet, here or as `flowsheet = ...` in the config")
     cases = latin_hypercube(study.inputs, args.n, seed=args.seed)
     out = Path(args.out).resolve()
+    first = next_run_number(out)
     fs = Flowsheet(path)
     failed = run_cases(
         fs,
@@ -285,6 +301,7 @@ def _cmd_run(args) -> None:
         study.outputs,
         out,
         reload_each_run=not args.keep_state,
+        first_run=first,
     )
     print(f"{args.n} runs, {failed} failed, logged to {out}")
 
