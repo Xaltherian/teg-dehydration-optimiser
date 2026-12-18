@@ -15,3 +15,13 @@ jobs:
       - run: uv run ruff format --check .
       # Tests that need DWSIM skip themselves on this runner.
       - run: uv run pytest -ra
+
+  unity-code:
+    # The Unity project's plain C# and its Edit Mode tests, run with .NET (no Unity licence).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "8.0.x"
+      - run: dotnet test tools/unity-tests

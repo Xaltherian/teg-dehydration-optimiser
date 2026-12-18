@@ -11,3 +11,12 @@ unity/Logs/
 unity/obj/
 unity/Build/
 unity/UserSettings/
+unity/*.csproj
+unity/*.sln
+unity/*.slnx
+unity/.vs/
+unity/.idea/
+unity/MemoryCaptures/
+unity/Recordings/
+tools/unity-tests/bin/
+tools/unity-tests/obj/
