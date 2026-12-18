@@ -1,0 +1,22 @@
+# Study config template. Copy it to config/study.toml and fill it in.
+#
+# Every input is one value in the flowsheet: the object's tag as shown in DWSIM, a DWSIM
+# property ID, and the range to sample. Outputs are read after each solve. Values are SI.
+# To find tags and property IDs:
+#     uv run python -m teg.dwsim_runner props flowsheets/<file>.dwxmz
+#     uv run python -m teg.dwsim_runner props flowsheets/<file>.dwxmz "<tag>" --writable
+#
+# Path to the flowsheet, relative to this file:
+# flowsheet = "../flowsheets/<file>.dwxmz"
+#
+# [inputs.<name>]
+# tag = "<object tag>"
+# property = "<property ID>"
+# unit = "<unit, for your own reference>"
+# low = <lowest value>
+# high = <highest value>
+#
+# [outputs.<name>]
+# tag = "<object tag>"
+# property = "<property ID>"
+# unit = "<unit>"
