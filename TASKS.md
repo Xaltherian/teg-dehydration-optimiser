@@ -1,6 +1,6 @@
 # Tasks
 
-The order I'm working in. **DONE** items are the plumbing (environment, test harness, helpers); they were set up with Claude Code, an AI coding assistant, and their commits say so. Every **DEV** item is the engineering, and it's mine. Hours are my estimates before starting.
+The order I'm working in. **DONE** items are the plumbing (environment, test harness, helpers); they were set up with Claude Code, an AI coding assistant, and their commits say so. Items marked **DEV** are the engineering, which I do myself. Hours are my estimates before starting.
 
 Plumbing: about 5 hours. Engineering: about 53 hours.
 
