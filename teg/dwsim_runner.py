@@ -13,7 +13,8 @@ errors, or gives an output that isn't a number is logged with status "failed" an
 and the batch carries on.
 
 Set only values the flowsheet doesn't calculate itself (a feed stream, a unit's spec). A
-stream with something flowing into it is recalculated on solve, and the value set is lost.
+stream with something flowing into it is recalculated on solve and the value set is lost; the
+runner reads every input back after the solve and marks such a run failed.
 DWSIM 9.0.5 prints an error about ThermoC when it starts; it doesn't affect other packages.
 """
 
@@ -30,7 +31,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
-from teg.config import Variable
+from teg.config import RESERVED, Variable
 
 DWSIM_ENV = "DWSIM_PATH"
 
@@ -130,9 +131,9 @@ class Flowsheet:
 
     def set(self, tag: str, prop: str, value: float) -> None:
         if tag not in self._props:
-            self._props[tag] = set(self.properties(tag))
+            self._props[tag] = set(self.properties(tag, writable_only=True))
         if prop not in self._props[tag]:
-            raise KeyError(f"{tag!r} has no property {prop!r}")
+            raise KeyError(f"{tag!r} has no writable property {prop!r}")
         self._obj(tag).SetPropertyValue(prop, float(value), None)
 
     def solve(self) -> list[str]:
@@ -152,13 +153,13 @@ class RunLog:
     _writer: object = field(default=None, init=False, repr=False)
 
     def columns(self) -> list[str]:
-        return (
-            ["run", "started_utc", "seconds", "status", "message"]
-            + [v.name for v in self.inputs]
-            + [v.name for v in self.outputs]
-        )
+        return list(RESERVED) + [v.name for v in self.inputs] + [v.name for v in self.outputs]
 
     def __enter__(self) -> RunLog:
+        names = [v.name for v in self.inputs] + [v.name for v in self.outputs]
+        clash = sorted({n for n in names if n in RESERVED or names.count(n) > 1})
+        if clash:
+            raise ValueError(f"names clash with each other or with the log's own columns: {clash}")
         self.path.parent.mkdir(parents=True, exist_ok=True)
         new = not self.path.exists() or self.path.stat().st_size == 0
         if not new:
@@ -199,6 +200,11 @@ def run_case(
         for v in inputs:
             flowsheet.set(v.tag, v.prop, case[v.name])
         errors = flowsheet.solve()
+        moved = []
+        for v in inputs:
+            now = _as_number(flowsheet.get(v.tag, v.prop))
+            if now is None or not math.isclose(now, case[v.name], rel_tol=1e-6, abs_tol=1e-12):
+                moved.append(f"{v.name} (set {case[v.name]}, solved with {now})")
         bad = []
         for v in outputs:
             x = _as_number(flowsheet.get(v.tag, v.prop))
@@ -207,6 +213,9 @@ def run_case(
                 bad.append(v.name)
         if errors:
             row["status"], row["message"] = "failed", " | ".join(errors)
+        elif moved:
+            row["status"] = "failed"
+            row["message"] = "the solver changed an input: " + "; ".join(moved)
         elif bad:
             row["status"], row["message"] = "failed", f"no numeric value for: {', '.join(bad)}"
         else:
@@ -234,9 +243,15 @@ def run_cases(
     failed = 0
     with RunLog(Path(csv_path), inputs, outputs) as log:
         for i, case in enumerate(cases, start=first_run):
+            row = None
             if reload_each_run and i > first_run:
-                flowsheet.reload()
-            row = run_case(flowsheet, case, inputs, outputs)
+                try:
+                    flowsheet.reload()
+                except Exception as e:
+                    row = {v.name: case[v.name] for v in inputs}
+                    row.update(status="failed", message=f"reload failed: {type(e).__name__}: {e}")
+            if row is None:
+                row = run_case(flowsheet, case, inputs, outputs)
             row["run"] = i
             log.write(row)
             failed += row["status"] != "ok"

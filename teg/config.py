@@ -37,6 +37,10 @@ class ConfigError(ValueError):
     pass
 
 
+# Columns the run log writes itself; inputs and outputs can't use these names.
+RESERVED = ("run", "started_utc", "seconds", "status", "message")
+
+
 def _require(table: dict, key: str, where: str):
     if key not in table:
         raise ConfigError(f"{where}: missing '{key}'")
@@ -87,6 +91,9 @@ def load_study(path: str | Path) -> Study:
     if not outputs:
         raise ConfigError(f"{path}: no [outputs.*] tables")
     names = [v.name for v in inputs] + [v.name for v in outputs]
+    taken = sorted(set(names) & set(RESERVED))
+    if taken:
+        raise ConfigError(f"{path}: these names are used by the run log: {taken}")
     dupes = {n for n in names if names.count(n) > 1}
     if dupes:
         raise ConfigError(f"{path}: names used twice: {sorted(dupes)}")

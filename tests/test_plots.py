@@ -14,6 +14,7 @@ def test_helpers_draw_without_error():
     df["status"] = ["ok"] * 18 + ["failed"] * 2
     for fig in (
         plots.design_pairs(df, ["x", "y", "z"]),
+        plots.design_pairs(df[["x", "y"]], df[["x", "y"]].columns),
         plots.run_status(df),
         plots.response(df, "x", "y"),
         plots.response(df, "x", "y", color="z"),

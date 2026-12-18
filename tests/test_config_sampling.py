@@ -50,6 +50,7 @@ def test_load_study(tmp_path):
         (STUDY.replace("[outputs.c]", "[inputs.c]"), "missing 'low'"),
         (STUDY.split("[outputs.c]")[0], "no \\[outputs"),
         (STUDY.replace("[outputs.c]", "[outputs.a]"), "names used twice"),
+        (STUDY.replace("[outputs.c]", "[outputs.status]"), "used by the run log"),
     ],
 )
 def test_load_study_rejects(tmp_path, bad, message):

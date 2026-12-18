@@ -36,8 +36,25 @@ class FakeFlowsheet:
         return ["did not converge"] if self.x < 0 else []
 
     def get(self, tag, prop):
+        if (tag, prop) == ("S1", "P_IN"):
+            return self.x
         # DWSIM returns an empty string for a property ID it doesn't know.
         return 2 * self.x if (tag, prop) == ("S2", "P_OUT") else ""
+
+
+class OverwritingFlowsheet(FakeFlowsheet):
+    """Like a stream with something upstream of it: solving replaces the value set."""
+
+    def solve(self):
+        self.x = 1.0
+        return []
+
+
+class BrokenReload(FakeFlowsheet):
+    def reload(self):
+        self.reloads += 1
+        if self.reloads == 1:
+            raise OSError("file locked")
 
 
 def _rows(path):
@@ -74,6 +91,31 @@ def test_run_cases_logs_every_run(tmp_path):
     # A second batch appends under the same header.
     run_cases(fs, [{"a": 5.0}], [A], [OUT], log, first_run=3)
     assert [r["run"] for r in _rows(log)] == ["0", "1", "2", "3"]
+
+
+def test_input_changed_by_the_solver_is_a_failure():
+    row = run_case(OverwritingFlowsheet(), {"a": 5.0}, [A], [OUT])
+    assert row["status"] == "failed" and "the solver changed an input: a" in row["message"]
+
+
+def test_a_failed_reload_is_logged_and_the_batch_goes_on(tmp_path):
+    log = tmp_path / "runs.csv"
+    failed = run_cases(BrokenReload(), [{"a": 1.0}, {"a": 2.0}, {"a": 3.0}], [A], [OUT], log)
+    rows = _rows(log)
+    assert failed == 1
+    assert [r["status"] for r in rows] == ["ok", "failed", "ok"]
+    assert rows[1]["message"].startswith("reload failed: OSError") and rows[1]["a"] == "2.0"
+
+
+def test_run_log_refuses_clashing_names(tmp_path):
+    with pytest.raises(ValueError, match="clash"):
+        run_cases(
+            FakeFlowsheet(),
+            [{"status": 1.0}],
+            [Variable("status", "S1", "P_IN")],
+            [OUT],
+            tmp_path / "x.csv",
+        )
 
 
 def test_run_cases_refuses_a_log_with_other_columns(tmp_path):
@@ -139,6 +181,17 @@ def test_dwsim_sample_failures(cavett):
     # A negative temperature can't be flashed; DWSIM's message comes back in the row.
     frozen = run_case(cavett, {"feed_T": -5.0}, [FEED_T], [OUT_18])
     assert frozen["status"] == "failed" and "Flash" in frozen["message"]
+
+    # A read-only property (density) can't be an input.
+    cavett.reload()
+    density = run_case(cavett, {"rho": 1.0}, [Variable("rho", "2", "PROP_MS_5")], [OUT_18])
+    assert density["status"] == "failed" and "no writable property" in density["message"]
+
+    # Stream "1" has a unit upstream, so the solve overwrites what was set.
+    cavett.reload()
+    flow_1 = float(cavett.get("1", "PROP_MS_2"))
+    recalc = run_case(cavett, {"f1": 1.2 * flow_1}, [Variable("f1", "1", "PROP_MS_2")], [OUT_18])
+    assert recalc["status"] == "failed" and "the solver changed an input" in recalc["message"]
 
     # A property ID DWSIM doesn't know is caught, not logged as a blank success.
     cavett.reload()

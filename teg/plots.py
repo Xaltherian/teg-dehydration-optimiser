@@ -12,7 +12,7 @@ from matplotlib.figure import Figure
 
 def design_pairs(cases: pd.DataFrame, columns: Sequence[str] | None = None) -> Figure:
     """Pairwise scatter of a sampling design, to see how evenly it covers the space."""
-    cols = list(columns or cases.columns)
+    cols = list(cases.columns if columns is None else columns)
     k = len(cols)
     fig, axes = plt.subplots(k, k, figsize=(2.2 * k, 2.2 * k), squeeze=False)
     for i, yi in enumerate(cols):
