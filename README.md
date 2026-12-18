@@ -9,7 +9,7 @@ This project asks one question:
 ## Why this question
 
 - Mukherjee and Diwekar studied the same trade-off with machine-learning surrogates. They found BTEX can be cut by choosing circulation rate, reboiler temperature, stripping-gas flow and absorber pressure well: [ACS Sustainable Chem. Eng. 2021, 9(3), 1213-1228](https://pubs.acs.org/doi/10.1021/acssuschemeng.0c06951). A follow-up added model uncertainty: [Energies 2021, 14, 6177](https://www.vri-custom.org/pdfpapers/energies-14-06177-v2.pdf).
-- Gas processors in the UAE are putting money into real-time optimisation of this kind of unit. See ADNOC Gas, [Integrated Report 2025](https://www.adnocgas.ae/-/media/gas/investor-relation/2026/adnoc-gas_integrated-report-2025_final_english.ashx).
+- Gas processors in the UAE are putting money into real-time optimisation of their gas plants. See ADNOC Gas, [Integrated Report 2025](https://www.adnocgas.ae/-/media/gas/investor-relation/2026/adnoc-gas_integrated-report-2025_final_english.ashx).
 - I want to do it with free tools only, so anyone can rerun it.
 
 ## Plan
@@ -49,7 +49,7 @@ To be written.
 
 ## Status
 
-Started December 2026. So far this repo holds the question, the sources, the plan, and the plumbing: a DWSIM batch runner, sampling and plot helpers, and an empty Unity project. The flowsheet, results and write-up will land here as I do them; [TASKS.md](TASKS.md) has the order. No numbers appear here until they come out of a run.
+Started December 2026. So far this repo holds the question, the sources, the plan, and the plumbing: a DWSIM batch runner, sampling and plot helpers, and an empty Unity project. The flowsheet, results and write-up will land here as I do them; [TASKS.md](TASKS.md) has the order. No results appear here until they come out of a run.
 
 ## Tools and licences
 
